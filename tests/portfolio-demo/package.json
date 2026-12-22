@@ -1,0 +1,12 @@
+{
+  "name": "viedora-portfolio-tests",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test --test-reporter=tap \"suite/**/*.test.cjs\""
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "zod": "4.3.6"
+  }
+}

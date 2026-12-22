@@ -1,0 +1,235 @@
+generator client {
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma-client"
+  moduleFormat  = "cjs"
+  binaryTargets = ["native", "debian-openssl-1.1.x"]
+}
+
+generator json {
+  provider = "prisma-json-types-generator"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  CREATING // đang tạo đơn
+  PENDING // chờ xác nhận
+  CONFIRMED // đã xác nhận, đang chuẩn bị
+  SHIPPING // đang giao
+  COMPLETED // đã giao
+  CANCELLED // đã hủy
+  REFUNDED // đã hoàn tiền
+}
+
+enum PaymentMethod {
+  COD
+  WALLET
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum CancellationActorType {
+  CUSTOMER
+  SELLER
+  ADMIN
+  SYSTEM
+}
+
+enum CancellationStepEffect {
+  INVENTORY
+  PAYMENT
+  WALLET
+  PROMOTION
+  NOTIFICATION
+  SHIPMENT
+}
+
+enum CancellationStepStatus {
+  PENDING
+  COMPLETED
+  NOT_REQUIRED
+  FAILED
+}
+
+enum OutboxEventStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+}
+
+model OrderItem {
+  id String @id @default(uuid())
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  skuId     String
+  shopId    String
+
+  productName String
+  skuValue    String
+  quantity    Int
+  price       Float
+  total       Float
+
+  productImage String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([shopId])
+}
+
+model Order {
+  id   String @id @default(uuid())
+  code String @unique
+
+  userId String
+  shopId String
+  sellerId String?
+  status OrderStatus
+
+  itemTotal   Int @default(0) // tổng tiền hàng
+  shippingFee Int @default(0)
+  discount    Int @default(0)
+  voucherDiscount Int @default(0)
+  // Null for orders created before checkout-wide membership was recorded.
+  hasCheckoutVoucher Boolean?
+  coinApplied Int @default(0)
+  grandTotal  Int @default(0) // phải trả
+
+  // Snapshot user nhận hàng
+  /// [Receiver]
+  receiver Json
+
+  /// [ShippingLocation]
+  shippingOrigin Json?
+
+  /// [ShippingLocation]
+  shippingDestination Json?
+
+  paymentMethod PaymentMethod
+  paymentStatus PaymentStatus @default(PENDING)
+  paymentId     String
+
+  // log timeline (optional)
+  // [{ status: 'PENDING', at: '...' }, { status: 'CONFIRMED', at: '...' }]
+  /// [Timeline]
+  timeline Json?
+
+  items OrderItem[]
+  cancellation OrderCancellation?
+
+  createdById String?
+  updatedById String?
+  deletedById String?
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([shopId])
+  @@index([sellerId])
+  @@index([status, deletedAt])
+  @@index([deletedAt])
+}
+
+model OrderCancellation {
+  id          String                @id @default(uuid())
+  orderId     String                @unique
+  order       Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  processId   String
+  actorType   CancellationActorType
+  actorId     String
+  reasonCode  String                @db.VarChar(64)
+  reasonNote  String?               @db.VarChar(500)
+  cancelledAt DateTime              @default(now())
+  steps       OrderCancellationStep[]
+
+  @@index([actorId, cancelledAt])
+  @@index([processId])
+}
+
+model OrderCancellationStep {
+  id             String                 @id @default(uuid())
+  cancellationId String
+  cancellation   OrderCancellation      @relation(fields: [cancellationId], references: [id], onDelete: Cascade)
+  effect         CancellationStepEffect
+  status         CancellationStepStatus @default(PENDING)
+  detail         String?
+  completedAt    DateTime?
+  updatedAt      DateTime               @updatedAt
+
+  @@unique([cancellationId, effect])
+}
+
+model OutboxEvent {
+  id                  String            @id @default(uuid())
+  eventType           String
+  aggregateId         String
+  payload             Json
+  status              OutboxEventStatus @default(PENDING)
+  processingStartedAt DateTime?
+  publishedAt         DateTime?
+  attemptCount        Int               @default(0)
+  lastError           String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@unique([eventType, aggregateId])
+  @@index([status, createdAt])
+  @@index([processingStartedAt])
+}
+
+model Cart {
+  id     String @id @default(uuid())
+  userId String
+
+  // Tổng số item
+  itemCount Int @default(0)
+
+  items CartItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId])
+  @@index([userId])
+}
+
+model CartItem {
+  id     String @id @default(uuid())
+  cartId String
+  cart   Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  productId String
+  skuId     String
+
+  shopId   String
+  quantity Int    @default(1)
+
+  // snapshot thông tin hiển thị (thumbnail, tên…)
+  productName  String
+  skuValue     String // “Đỏ - Size L”
+  productImage String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([cartId, productId, skuId])
+  @@index([cartId])
+  @@index([shopId])
+}

@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "experimentalDecorators": true, "esModuleInterop": true, "skipLibCheck": true,
+    "baseUrl": ".runtime/snapshot",
+    "paths": {
+      "@common/configurations/*": ["libs/configurations/src/lib/*"],
+      "@common/constants/*": ["libs/constants/src/lib/*"],
+      "@common/interfaces/*": ["libs/interfaces/src/lib/*"],
+      "@common/utils/*": ["libs/utils/src/lib/*"]
+    }
+  }
+}

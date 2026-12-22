@@ -1,0 +1,14 @@
+{
+  "name": "@fcj-hacmieu/convex-backend",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Convex backend (schema + functions). Đặt cùng folder với thư mục `convex/` để `npx convex dev` chạy được khi cwd ở đây.",
+  "dependencies": {
+    "convex": "^1.37.0",
+    "@convex-dev/agent": "^0.3.2",
+    "@convex-dev/rag": "^0.7.0",
+    "@ai-sdk/groq": "^2.0.34",
+    "@ai-sdk/google": "^3.0.23",
+    "ai": "^5.0.129"
+  }
+}

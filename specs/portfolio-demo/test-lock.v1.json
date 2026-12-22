@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "algorithm": "sha256",
+  "selections": [
+    "specs/portfolio-demo/evidence/baseline-r1.tap",
+    "specs/portfolio-demo/tests.md",
+    "tests/portfolio-demo/package-lock.json",
+    "tests/portfolio-demo/package.json",
+    "tests/portfolio-demo/suite"
+  ],
+  "files": {
+    "specs/portfolio-demo/evidence/baseline-r1.tap": "006ef2f773d9742bddc3568b335949ebb3e918342fbfd508ac1621a3b2fbfa9a",
+    "specs/portfolio-demo/tests.md": "1a09f2beab62dedd3f20093e1afc4a8af0b83dd3b04576bef762a16a2d403269",
+    "tests/portfolio-demo/package-lock.json": "a12a5c2e717f67e11aa1a2ec899f3edb89fcb15f14e37f73aaeb2d33be24b7c6",
+    "tests/portfolio-demo/package.json": "b3bd005d2ba20d0ffae81a50574529aead0949eb4aa25fc69b811781b382eb61",
+    "tests/portfolio-demo/suite/access.test.cjs": "56b88fc054dc79c0bc8edb806fff6536f42ceb85a2eb5337191bb1fc4301986f",
+    "tests/portfolio-demo/suite/orders.test.cjs": "77ac5ef25c6b5c3abc3a2780c0013a73538de75c92433cafef25d3c4a45d0924",
+    "tests/portfolio-demo/suite/refunds.test.cjs": "0d4a76d960b1aaee05d0faedcc1b1a79e8662cf700f873ce5eb645c496e57a39",
+    "tests/portfolio-demo/suite/source.cjs": "94ae675a31c964dec9b4c7a1243da7f42c30e97982d726100e4cfa777bf0e098"
+  }
+}

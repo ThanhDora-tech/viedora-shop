@@ -1,0 +1,222 @@
+generator client {
+    provider      = "prisma-client"
+    output        = "../src/generated/prisma-client"
+    moduleFormat  = "cjs"
+    binaryTargets = ["native", "debian-openssl-1.1.x"]
+}
+
+generator json {
+    provider = "prisma-json-types-generator"
+}
+
+datasource db {
+    provider = "postgresql"
+}
+
+enum PromotionStatus {
+    DRAFT
+    ACTIVE
+    PAUSED
+    ENDED
+}
+
+enum DiscountType {
+    PERCENT // 10% off
+    AMOUNT // -50k
+}
+
+enum PromotionScope {
+    ORDER // giảm trên tổng đơn
+    SHIPPING // giảm phí ship
+}
+
+enum MarketingCampaignType {
+    PROMOTION_ANNOUNCEMENT
+}
+
+enum MarketingCampaignStatus {
+    DRAFT
+    SCHEDULED
+    PROCESSING
+    COMPLETED
+    CANCELLED
+    FAILED
+}
+
+enum MarketingDeliveryType {
+    PROMOTION_ANNOUNCEMENT
+    VOUCHER_EXPIRY_REMINDER
+}
+
+enum MarketingDeliveryStatus {
+    QUEUED
+    PROCESSING
+    SENT
+    DELIVERED
+    OPENED
+    CLICKED
+    BOUNCED
+    COMPLAINED
+    FAILED
+}
+
+model Promotion {
+    id          String  @id @default(uuid())
+    code        String
+    name        String
+    description String?
+
+    status   PromotionStatus @default(DRAFT)
+    startsAt DateTime?
+    endsAt   DateTime?
+
+    scope PromotionScope @default(ORDER)
+
+    // Điều kiện
+    minOrderSubtotal Int @default(0) // VND, subtotal trước giảm (không tính ship)
+
+    // Discount
+    discountType  DiscountType
+    discountValue Int // PERCENT: 100 = 1%, 10000 = 100%.
+    maxDiscount   Int? // trần giảm (hữu ích cho percent)
+
+    // Giới hạn số lượng
+    totalLimit Int? // tổng số lượt dùng (null = unlimited)
+    usedCount  Int  @default(0)
+
+    createdById String?
+    updatedById String?
+    deletedById String?
+
+    deletedAt DateTime?
+    createdAt DateTime  @default(now())
+    updatedAt DateTime  @updatedAt
+
+    redemptions Redemption[]
+    marketingCampaigns MarketingCampaign[]
+    marketingDeliveries MarketingDelivery[]
+
+    @@unique([code])
+    @@index([deletedAt])
+    @@index([scope])
+    @@index([discountType])
+}
+
+model Redemption {
+    id String @id @default(uuid())
+
+    promotionId String
+    promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+
+    userId   String
+    orderIds String[]
+
+    code             String
+    discountType     DiscountType
+    discountValue    Int
+    minOrderSubtotal Int
+    maxDiscount      Int?
+
+    // Vòng đời voucher của user:
+    //  1. claimedAt  — user thu thập voucher (mặc định = now)
+    //  2. usedAt     — user áp voucher vào đơn hàng đã thanh toán
+    //  3. cancelledAt — user / hệ thống huỷ voucher
+    claimedAt   DateTime  @default(now())
+    usedAt      DateTime?
+    cancelledAt DateTime?
+    createdAt   DateTime  @default(now())
+
+    marketingDeliveries MarketingDelivery[]
+
+    @@unique([promotionId, userId])
+    @@unique([code, userId])
+}
+
+model RedemptionCancellation {
+    id          String   @id @default(uuid())
+    orderId     String   @unique
+    eventId     String   @unique
+    cancelledAt DateTime @default(now())
+}
+
+model MarketingCampaign {
+    id          String                  @id @default(uuid())
+    name        String                  @db.VarChar(255)
+    type        MarketingCampaignType   @default(PROMOTION_ANNOUNCEMENT)
+    status      MarketingCampaignStatus @default(DRAFT)
+    promotionId String
+    promotion   Promotion               @relation(fields: [promotionId], references: [id])
+
+    subject      String   @db.VarChar(255)
+    preheader    String?  @db.VarChar(255)
+    introContent String   @db.VarChar(2000)
+    scheduledAt DateTime?
+    startedAt   DateTime?
+    completedAt DateTime?
+
+    recipientCount   Int @default(0)
+    sentCount        Int @default(0)
+    deliveredCount   Int @default(0)
+    openedCount      Int @default(0)
+    clickedCount     Int @default(0)
+    bouncedCount     Int @default(0)
+    complainedCount  Int @default(0)
+
+    createdById String
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    deliveries MarketingDelivery[]
+
+    @@index([status, scheduledAt])
+    @@index([promotionId])
+}
+
+model MarketingDelivery {
+    id           String                  @id @default(uuid())
+    type         MarketingDeliveryType
+    status       MarketingDeliveryStatus @default(QUEUED)
+    dedupeKey    String                  @unique @db.VarChar(255)
+    campaignId   String?
+    campaign     MarketingCampaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+    promotionId  String
+    promotion    Promotion               @relation(fields: [promotionId], references: [id])
+    redemptionId String?
+    redemption   Redemption?             @relation(fields: [redemptionId], references: [id], onDelete: SetNull)
+
+    userId            String
+    recipientEmail    String @db.VarChar(320)
+    recipientName     String? @db.VarChar(255)
+    subject           String @db.VarChar(255)
+    htmlContent       String @db.Text
+    providerMessageId String? @unique @db.VarChar(255)
+    errorMessage      String? @db.VarChar(2000)
+    attemptCount      Int @default(0)
+
+    sentAt      DateTime?
+    deliveredAt DateTime?
+    openedAt    DateTime?
+    clickedAt   DateTime?
+    bouncedAt   DateTime?
+    complainedAt DateTime?
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    events MarketingEvent[]
+
+    @@index([campaignId, status])
+    @@index([redemptionId])
+    @@index([userId, createdAt(sort: Desc)])
+}
+
+model MarketingEvent {
+    id              String   @id @default(uuid())
+    providerEventId String   @unique @db.VarChar(255)
+    deliveryId      String?
+    delivery        MarketingDelivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+    type            String   @db.VarChar(100)
+    payload         Json
+    createdAt       DateTime @default(now())
+
+    @@index([deliveryId, createdAt(sort: Desc)])
+}

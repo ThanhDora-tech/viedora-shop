@@ -1,0 +1,53 @@
+name: VieDora portfolio checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CHECKPOINT_DISABLE: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.20.0'
+      - name: Check locked inputs before installation
+        run: node scripts/portfolio/release/verify.mjs --ci --inputs
+      - name: Install pinned tools for local-only checks
+        run: |
+          corepack enable
+          test "$(pnpm --version)" = "10.25.0"
+          pnpm install --frozen-lockfile --ignore-scripts
+          mkdir -p tmp/release-toolchain
+          cp scripts/portfolio/release/preview/{package.json,pnpm-lock.yaml} tmp/release-toolchain/
+          pnpm --dir tmp/release-toolchain install --ignore-workspace --frozen-lockfile --ignore-scripts
+          for dir in tests/portfolio-demo artifacts/checkout-postgres-probe/{firebase-prisma-preview,firebase-prisma-preview/model-runtime,restore-memory}; do
+            npm ci --prefix "$dir" --ignore-scripts --no-fund --no-audit
+          done
+      - name: Exercise migration, refusal and rollback
+        run: node --test scripts/portfolio/release/*.test.mjs
+      - name: Require the broken Seller build to block the set
+        run: |
+          result=0
+          message=$(node scripts/portfolio/release/verify.mjs --ci --broken-seller 2>&1) || result=$?
+          test "$result" = 1
+          test "$message" = 'Blocked all portals at seller'
+      - name: Package this checkout and verify the same archive on Linux
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/preview-receipt.json"
+          node scripts/portfolio/release/verify.mjs --ci --package > "$report"
+          checksum=$(node -p 'require(process.argv[1]).packed.checksum' "$report")
+          receipt=$(node -p 'require(process.argv[1]).packed.receipt' "$report")
+          TMPDIR="$RUNNER_TEMP" node scripts/portfolio/release/linux.mjs "tmp/preview-$checksum" "$checksum" "$receipt" --ci
