@@ -38,7 +38,7 @@ test('tampering, truncation, missing key and invalid recipients fail closed', ()
 test('reject workspace receipts, other targets, mixed packages or another revision', () => {
   const check = value => validateBuild(value, archive, context, digest(archive), digest(value));
   assert.deepEqual(check(receipt), record);
-  assert.equal(check(receipt).target, 'production', 'T34 PR drill: synthetic receipt target');
+  assert.equal(check(receipt).target, 'preview', 'T34 PR drill: synthetic receipt target');
   for (const change of [{ mode: 'workspace' }, { target: 'production' }, { release: { revision: 'c'.repeat(40) } },
     { checksum: digest('foreign') }, { size: 1 }]) {
     assert.throws(() => check(Buffer.from(JSON.stringify({ ...record, ...change }))));
