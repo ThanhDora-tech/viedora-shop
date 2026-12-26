@@ -16,12 +16,13 @@ jobs:
       CHECKPOINT_DISABLE: '1'
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.20.0'
+          package-manager-cache: false
       - name: Check locked inputs before installation
         run: node scripts/portfolio/release/verify.mjs --ci --inputs
       - name: Install pinned tools for local-only checks
@@ -51,3 +52,41 @@ jobs:
           checksum=$(node -p 'require(process.argv[1]).packed.checksum' "$report")
           receipt=$(node -p 'require(process.argv[1]).packed.receipt' "$report")
           TMPDIR="$RUNNER_TEMP" node scripts/portfolio/release/linux.mjs "tmp/preview-$checksum" "$checksum" "$receipt" --ci
+      - name: Encrypt the verified Preview and receipt for the Windows operator
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ThanhDora-tech/viedora-shop'
+        env:
+          RELEASE_RECIPIENT: ${{ vars.VIEDORA_RELEASE_RECIPIENT }}
+        run: node scripts/portfolio/release/handoff.mjs "$RUNNER_TEMP/preview-receipt.json" "$RUNNER_TEMP/preview.vdr"
+      - name: Keep only the encrypted bundle for one day
+        id: upload
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ThanhDora-tech/viedora-shop'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/preview.vdr
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+    outputs:
+      bundle-id: ${{ steps.upload.outputs.artifact-id }}
+
+  attest-preview:
+    needs: preview-candidate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ThanhDora-tech/viedora-shop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.preview-candidate.outputs.bundle-id }}
+          path: ${{ runner.temp }}/sealed
+          merge-multiple: true
+          digest-mismatch: error
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/sealed/preview.vdr
+          create-storage-record: false

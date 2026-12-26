@@ -320,6 +320,8 @@ scripts/portfolio/release/build.mjs
 scripts/portfolio/release/candidate.mjs
 scripts/portfolio/release/check-package.mjs
 scripts/portfolio/release/checkout.txt
+scripts/portfolio/release/handoff.mjs
+scripts/portfolio/release/handoff.test.mjs
 scripts/portfolio/release/inspect.mjs
 scripts/portfolio/release/linux.mjs
 scripts/portfolio/release/linux.ps1
